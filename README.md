@@ -212,7 +212,7 @@ project/
 │   └── examples/
 │       └── telemetry/
 │           ├── telemetry_main.cpp
-│           ├── telemetry.hpp
+│           ├── CMake.txt
 │           └── ...
 ```
 
