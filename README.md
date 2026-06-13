@@ -1,5 +1,7 @@
 # LLM Core-Graph Telemetry & Observability Suite
 
+DEMO VIDEO : [LINK](https://iitracin-my.sharepoint.com/:v:/g/personal/kishore_s_ph_iitr_ac_in/IQAu9au0i-9xSoNElqTwUZUqATbrptKmEchDF-TXAyht-EY?nav=eyJyZWZlcnJhbEluZm8iOnsicmVmZXJyYWxBcHAiOiJPbmVEcml2ZUZvckJ1c2luZXNzIiwicmVmZXJyYWxBcHBQbGF0Zm9ybSI6IldlYiIsInJlZmVycmFsTW9kZSI6InZpZXciLCJyZWZlcnJhbFZpZXciOiJNeUZpbGVzTGlua0NvcHkifX0&e=eLyDkZ)
+
 A Streamlit-based observability platform for visualizing and analyzing Large Language Model (LLM) inference in real time. Built on top of a customized `llama.cpp` backend, the suite exposes internal model execution details including layer-wise latencies, attention patterns, runtime metrics, and numerical anomalies.
 
 ## Features
