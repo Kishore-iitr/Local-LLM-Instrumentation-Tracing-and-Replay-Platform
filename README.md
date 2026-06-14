@@ -60,8 +60,8 @@ Before getting started, ensure the following are installed:
 ### 1. Clone this Repository
 
 ```bash
-git clone https://github.com/Kishore-iitr/-Local-LLM-Instrumentation-Tracing-and-Replay-Platform.git
-cd -Local-LLM-Instrumentation-Tracing-and-Replay-Platform
+git clone https://github.com/Kishore-iitr/Local-LLM-Instrumentation-Tracing-and-Replay-Platform.git
+cd Local-LLM-Instrumentation-Tracing-and-Replay-Platform
 ```
 
 ### 2. Install Python Dependencies
@@ -111,7 +111,7 @@ llama.cpp/
 └── examples/
     └── telemetry/
         ├── telemetry_main.cpp
-        ├── telemetry.hpp
+        ├── CMake.txt
         └── ...
 ```
 
