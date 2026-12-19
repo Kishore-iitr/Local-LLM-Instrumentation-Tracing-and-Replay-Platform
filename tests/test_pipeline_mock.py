@@ -89,7 +89,7 @@ def test_report_from_run_files(mock_results, tmp_path):
         assert (real / "charts" / chart).stat().st_size > 1000
     bullets = out["bullets"].read_text(encoding="utf-8")
     vals = out["values"]
-    q4 = next(json.loads(p.read_text()) for p in (real / "runs").glob("gpu_q4-*.json")
+    q4 = next(json.loads(p.read_text()) for p in (real / "runs").glob("gpu_q4-bench-*.json")
               if json.loads(p.read_text())["task"] == "bench")
     assert vals["q4_tps"]["value"] == round(q4["metrics"]["decode_tps_median"]["mean"], 1)
     assert str(vals["q4_tps"]["value"]) in bullets

@@ -106,14 +106,20 @@ def run_dir(mock: bool) -> Path:
     return d
 
 
-def new_run_id(name: str) -> str:
-    return f"{name}-{datetime.now(UTC).strftime('%Y%m%dT%H%M%SZ')}"
+def new_run_id(name: str, task: str, mock: bool) -> str:
+    """`<config>-<task>-<UTC time>`, with a counter if that file already exists."""
+    stem = f"{name}-{task}-{datetime.now(UTC).strftime('%Y%m%dT%H%M%SZ')}"
+    d, run_id, k = run_dir(mock), stem, 1
+    while (d / f"{run_id}.json").exists():
+        k += 1
+        run_id = f"{stem}-{k}"
+    return run_id
 
 
 def base_record(cfg: dict, task: str, mock: bool, backend_version: str) -> dict:
     model = cfg.get("model", {})
     return {
-        "run_id": new_run_id(cfg["name"]),
+        "run_id": new_run_id(cfg["name"], task, mock),
         "task": task,
         "mock": mock,
         "status": "ok",
