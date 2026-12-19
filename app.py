@@ -1,7 +1,7 @@
 """Live telemetry page: runs the C++ tracer on one prompt and visualises its event stream.
 
 Paths come from environment variables (or the repo defaults):
-  LLMBENCH_TELEMETRY_EXE  default build/telemetry/bin/Release/llama-telemetry.exe
+  LLMBENCH_TELEMETRY_EXE  default build/telemetry/Release/llama-telemetry.exe
   LLMBENCH_MODEL          default models/qwen2.5-1.5b-instruct-q4_k_m.gguf
 Other pages (sidebar): Benchmarks, Replay diff.
 """
@@ -26,7 +26,7 @@ sys.path.insert(0, str(ROOT / "src"))
 from llmbench.events import parse_line  # noqa: E402
 
 DEFAULT_EXE = os.environ.get(
-    "LLMBENCH_TELEMETRY_EXE", str(ROOT / "build/telemetry/bin/Release/llama-telemetry.exe"))
+    "LLMBENCH_TELEMETRY_EXE", str(ROOT / "build/telemetry/Release/llama-telemetry.exe"))
 DEFAULT_MODEL = os.environ.get(
     "LLMBENCH_MODEL", str(ROOT / "models/qwen2.5-1.5b-instruct-q4_k_m.gguf"))
 
