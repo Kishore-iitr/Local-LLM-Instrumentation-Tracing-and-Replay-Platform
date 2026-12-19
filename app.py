@@ -1,14 +1,34 @@
-import streamlit as st
+"""Live telemetry page: runs the C++ tracer on one prompt and visualises its event stream.
+
+Paths come from environment variables (or the repo defaults):
+  LLMBENCH_TELEMETRY_EXE  default build/telemetry/bin/Release/llama-telemetry.exe
+  LLMBENCH_MODEL          default models/qwen2.5-1.5b-instruct-q4_k_m.gguf
+Other pages (sidebar): Benchmarks, Replay diff.
+"""
+
+import os
+import queue
 import subprocess
-import json
+import sys
+import threading
+import time
+from collections import defaultdict
+from pathlib import Path
+
 import numpy as np
+import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
-import time
-import pandas as pd
-import threading
-import queue
-from collections import defaultdict
+import streamlit as st
+
+ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT / "src"))
+from llmbench.events import parse_line  # noqa: E402
+
+DEFAULT_EXE = os.environ.get(
+    "LLMBENCH_TELEMETRY_EXE", str(ROOT / "build/telemetry/bin/Release/llama-telemetry.exe"))
+DEFAULT_MODEL = os.environ.get(
+    "LLMBENCH_MODEL", str(ROOT / "models/qwen2.5-1.5b-instruct-q4_k_m.gguf"))
 
 st.set_page_config(layout="wide", page_title="LLM Core‑Graph Telemetry")
 
@@ -35,6 +55,8 @@ if "capture_done" not in st.session_state:
     st.session_state.capture_done = False
 if "step" not in st.session_state:
     st.session_state.step = 0
+if "run_summary" not in st.session_state:
+    st.session_state.run_summary = None
 if "line_queue" not in st.session_state:
     st.session_state.line_queue = queue.Queue()
 
@@ -54,33 +76,32 @@ def reader_thread_func(process, q):
 
 def process_line(clean):
     """Parse a JSON line from the C++ telemetry and update session state."""
-    if not clean.startswith("{"):
+    event = parse_line(clean)
+    if event is None:
         return
-    try:
-        event = json.loads(clean)
-        etype = event.get("type")
-        if etype == "latency":
-            st.session_state.latency_events.append({
-                "layer_id": event["layer_id"],
-                "type": event["layer_type"],
-                "latency_ms": event["latency_ms"],
-                "device": event.get("device", "CPU")
-            })
-        elif etype == "stats":
-            st.session_state.stats_events[event["layer_id"]] = event
-        elif etype == "anomaly":
-            st.session_state.anomalies.append({
-                "Timestamp": time.strftime("%H:%M:%S"),
-                "Layer": event.get("layer_id", "N/A"),
-                "Severity": event.get("severity", "?"),
-                "Issue": event.get("issue", "")
-            })
-        elif etype == "attention_matrix":
-            st.session_state.attention_events[event["layer_id"]] = event
-        elif etype == "generation":
-            st.session_state.generated_text = event.get("text", "")
-    except json.JSONDecodeError:
-        pass
+    etype = event.get("type")
+    if etype == "latency":
+        st.session_state.latency_events.append({
+            "layer_id": event["layer_id"],
+            "type": event["layer_type"],
+            "latency_ms": event["latency_ms"],
+            "device": event.get("device", "CPU")
+        })
+    elif etype == "stats":
+        st.session_state.stats_events[event["layer_id"]] = event
+    elif etype == "anomaly":
+        st.session_state.anomalies.append({
+            "Timestamp": time.strftime("%H:%M:%S"),
+            "Layer": event.get("layer_id", "N/A"),
+            "Severity": event.get("severity", "?"),
+            "Issue": event.get("issue", "")
+        })
+    elif etype == "attention_matrix":
+        st.session_state.attention_events[event["layer_id"]] = event
+    elif etype == "generation":
+        st.session_state.generated_text = event.get("text", "")
+    elif etype == "summary":
+        st.session_state.run_summary = event
 
 def rebuild_state(up_to_step):
     """Replay logged lines up to the given step to reconstruct state."""
@@ -94,7 +115,8 @@ def rebuild_state(up_to_step):
 
 # ---------- Visualization helpers ----------
 def build_topology():
-    layers = sorted({ev["layer_id"] for ev in st.session_state.latency_events if ev["layer_id"] != -1})
+    layers = sorted({ev["layer_id"] for ev in st.session_state.latency_events
+                     if ev["layer_id"] != -1})
     if not layers:
         return "Awaiting layer data..."
     tree = ["▼ model", "  ► embed_tokens", "  ▼ layers"]
@@ -138,17 +160,18 @@ def show_attention(placeholder):
         ev = st.session_state.attention_events[sel]
         matrix = np.array(ev["matrix"])
         n_rows, n_cols = matrix.shape
-        
+
         tokens = ev.get("tokens", [])
         # Pad or truncate tokens to match matrix dimensions
         if len(tokens) < n_rows:
             tokens += [f"T{i}" for i in range(len(tokens), n_rows)]
         elif len(tokens) > n_rows:
             tokens = tokens[:n_rows]
-        
+
         # For x-axis (keys) we need exactly n_cols tokens
-        x_tokens = tokens[:n_cols] if len(tokens) >= n_cols else tokens + [f"T{i}" for i in range(len(tokens), n_cols)]
-        
+        x_tokens = (tokens[:n_cols] if len(tokens) >= n_cols
+                    else tokens + [f"T{i}" for i in range(len(tokens), n_cols)])
+
         fig = px.imshow(
             matrix,
             x=x_tokens,
@@ -198,10 +221,12 @@ with st.sidebar:
         value="Why is the sky blue?",
         height=120
     )
-    model_path = st.text_input(
-        "GGUF Model Path",
-        value=r"C:\Users\KISHORE S\OneDrive\gdsc\models\qwen2.5-0.5b-instruct-q5_k_m.gguf"
-    )
+    model_path = st.text_input("GGUF Model Path", value=DEFAULT_MODEL)
+    exe_path = st.text_input("Telemetry executable", value=DEFAULT_EXE)
+    n_predict = st.number_input("Tokens to generate", min_value=1, max_value=256, value=12)
+    trace_mode = st.selectbox("Trace mode", ["full", "timing", "off"], index=0,
+                              help="full: latency + tensor stats + attention; timing: latency "
+                                   "only; off: no callback (summary event only)")
     st.markdown("---")
 
     if st.button("🚀 Start Capture", use_container_width=True, type="primary"):
@@ -214,13 +239,10 @@ with st.sidebar:
         st.session_state.console_logs.clear()
         st.session_state.capture_done = False
         st.session_state.step = 0
+        st.session_state.run_summary = None
 
-        cmd = [
-            r"C:\Users\KISHORE S\OneDrive\gdsc\llama.cpp\build\bin\llama-telemetry.exe",
-            "-m", model_path,
-            "-p", prompt,
-            "-n", "1"
-        ]
+        cmd = [exe_path, "-m", model_path, "-p", prompt, "-n", str(int(n_predict)),
+               "--trace", trace_mode]
         try:
             proc = subprocess.Popen(
                 cmd,
@@ -245,7 +267,9 @@ with st.sidebar:
         selected = st.select_slider(
             "Select Layer",
             options=available_layers,
-            value=st.session_state.selected_layer if st.session_state.selected_layer in available_layers else available_layers[0]
+            value=(st.session_state.selected_layer
+                   if st.session_state.selected_layer in available_layers
+                   else available_layers[0])
         )
         if st.button("🔄 Load Attention", use_container_width=True):
             st.session_state.selected_layer = selected
@@ -354,6 +378,11 @@ if st.session_state.capture_done:
     flow_fig = create_flow_chart(st.session_state.latency_events)
     if flow_fig:
         flow_placeholder.plotly_chart(flow_fig, use_container_width=True)
+    if st.session_state.run_summary:
+        s = st.session_state.run_summary
+        st.caption(f"trace={s['trace']} · prompt tokens {s['n_prompt']} · generated "
+                   f"{s['n_gen']} · prefill {s['prefill_ms']:.1f} ms · decode "
+                   f"{s['decode_ms']:.1f} ms")
     else:
         flow_placeholder.info("No latency data yet.")
 
@@ -361,21 +390,25 @@ if st.session_state.capture_done:
     show_metrics(metrics_placeholder)
 
     if st.session_state.anomalies:
-        anomaly_placeholder.dataframe(pd.DataFrame(st.session_state.anomalies), use_container_width=True)
+        anomaly_placeholder.dataframe(pd.DataFrame(st.session_state.anomalies),
+                                      use_container_width=True)
     else:
         anomaly_placeholder.info("No anomalies detected.")
 
     if st.session_state.generated_text:
         output_placeholder.markdown(f"**Model says:**\n\n{st.session_state.generated_text}")
     else:
-        output_placeholder.info("Model output will appear after inference (generation event).")
+        output_placeholder.info(
+            "Model output will appear after inference (generation event).")
 else:
     flow_placeholder.info("Running inference... Metrics will appear once execution is complete.")
     attn_placeholder.info("Running inference... Metrics will appear once execution is complete.")
     metrics_placeholder.info("Running inference... Metrics will appear once execution is complete.")
     anomaly_placeholder.info("Running inference... Metrics will appear once execution is complete.")
-    output_placeholder.info("Running inference... Model output will appear once execution is complete.")
+    output_placeholder.info(
+        "Running inference... Model output will appear once execution is complete.")
 
-if not st.session_state.capture_done and st.session_state.reader_thread and st.session_state.reader_thread.is_alive():
+if (not st.session_state.capture_done and st.session_state.reader_thread
+        and st.session_state.reader_thread.is_alive()):
     time.sleep(0.2)
     st.rerun()

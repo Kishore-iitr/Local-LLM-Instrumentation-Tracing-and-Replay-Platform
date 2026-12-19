@@ -1,0 +1,15 @@
+{
+  "prompts.jsonl": {
+    "sha256": "45195b902f3e0ed5617bb5804c4c4d5b620cda74f8f94fed6c998f0053e909ce",
+    "n": 100,
+    "source": "hand-written short prompts + openai/gsm8k@740312add88f781978c0658806c59bc2815b9866 train questions",
+    "seed": 1234
+  },
+  "arc_challenge_200.jsonl": {
+    "sha256": "ac9cacad0d87fc8933679e92c2e9f43e2ac8630d25e346198f1181778af5f601",
+    "n": 200,
+    "source": "allenai/ai2_arc@210d026faf9955653af8916fad021475a3f00453 ARC-Challenge/test, 4-option items, seeded sample",
+    "seed": 1234,
+    "license": "CC-BY-SA-4.0"
+  }
+}
