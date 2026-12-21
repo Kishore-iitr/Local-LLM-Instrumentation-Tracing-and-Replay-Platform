@@ -9,3 +9,4 @@ build/
 results/mock/
 results/runs/logs/
 build_*.log
+results/*.log

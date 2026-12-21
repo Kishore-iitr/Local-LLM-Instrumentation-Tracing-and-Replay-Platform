@@ -197,6 +197,35 @@ def replay_table(replays: list[dict], base: Path) -> list[str]:
     return lines
 
 
+def stability_table(bench: dict[str, dict], superseded: dict[str, dict]) -> list[str]:
+    """Decode tok/s of the current runs next to an earlier session of the same configs."""
+    names = [r["config"]["name"] for r in sorted(bench.values(), key=_key)
+             if r["config"]["name"] in superseded]
+    if not names:
+        return []
+    lines = ["## Session-to-session variation", "",
+             "Same configs, earlier session (`results/superseded/`, kept for transparency and "
+             "not used in any other table). Median decode tok/s per repetition.", "",
+             "| config | earlier session | reported session |", "|---|---|---|"]
+    for n in names:
+        cells = [", ".join(fmt(m["decode_tps_median"]) for m in r["repetitions"])
+                 for r in (superseded[n], bench[n])]
+        lines.append(f"| {n} | {cells[0]} | {cells[1]} |")
+    return [*lines, ""]
+
+
+def update_readme(readme: Path, summary_lines: list[str]) -> None:
+    """Replace the block between the RESULTS markers with the generated summary."""
+    start, end = "<!-- RESULTS:START -->", "<!-- RESULTS:END -->"
+    text = readme.read_text(encoding="utf-8")
+    if start not in text or end not in text:
+        return
+    body = "\n".join(summary_lines).replace("](charts/", "](results/charts/")
+    body = body.replace("\n## ", "\n### ")
+    head, tail = text.split(start)[0], text.split(end)[1]
+    readme.write_text(f"{head}{start}\n{body}\n{end}{tail}", encoding="utf-8", newline="\n")
+
+
 # ---------------------------------------------------------------- charts
 
 def make_charts(bench: dict, quality: dict, over: dict | None, out_dir: Path) -> list[Path]:
@@ -377,7 +406,7 @@ def bullets_markdown(vals: dict) -> str:
 
 # ---------------------------------------------------------------- main entry
 
-def build_report(results_dir: Path) -> dict:
+def build_report(results_dir: Path, readme: Path | None = None) -> dict:
     runs_dir = results_dir / "runs"
     runs = load_real_runs(runs_dir)
     if not runs:
@@ -390,7 +419,8 @@ def build_report(results_dir: Path) -> dict:
 
     charts = make_charts(bench, quality, over, results_dir / "charts")
     qlines, _ = quality_table(quality, results_dir)
-    any_run = runs[0]
+    any_run = next(iter(bench.values()), runs[0])
+    power = any_run.get("power", {})
     hw = any_run.get("hardware", {})
     lines = [
         "# Benchmark summary",
@@ -403,6 +433,8 @@ def build_report(results_dir: Path) -> dict:
         f"- Backend: {any_run.get('backend_version', '')}",
         f"- Hardware: {hw.get('cpu')}, {hw.get('ram_total_gib')} GiB RAM, {hw.get('gpu')} "
         f"({fmt(hw.get('gpu_vram_total_mib'), 0)} MiB), driver {hw.get('gpu_driver')}",
+        f"- Power: plugged in = {power.get('plugged_in')}, Windows power plan = "
+        f"{power.get('power_plan')}",
         f"- Git commit at run time: `{any_run.get('git', {}).get('commit', '')[:10]}`",
         "",
         "## Latency and throughput",
@@ -450,12 +482,15 @@ def build_report(results_dir: Path) -> dict:
         "",
         *replay_table(replays, results_dir),
         "",
+        *stability_table(bench, latest(load_runs(results_dir / "superseded"), "bench")),
         "## Charts",
         "",
         *[f"![{p.stem}](charts/{p.name})" for p in charts],
         "",
     ]
     (results_dir / "summary.md").write_text("\n".join(lines), encoding="utf-8")
+    if readme:
+        update_readme(readme, lines[4:])
     vals = bullet_values(bench, quality, over, results_dir)
     (results_dir / "resume_bullets.md").write_text(bullets_markdown(vals), encoding="utf-8")
     return {"summary": results_dir / "summary.md", "charts": charts,

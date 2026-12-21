@@ -56,6 +56,17 @@ def git_info() -> dict:
             "dirty": bool(run("status", "--porcelain", "--untracked-files=no"))}
 
 
+def power_info() -> dict:
+    """Mains/battery and the active Windows power plan: both change laptop throughput."""
+    info: dict = {}
+    bat = psutil.sensors_battery() if hasattr(psutil, "sensors_battery") else None
+    info["plugged_in"] = bat.power_plugged if bat else None
+    if os.name == "nt":
+        out = subprocess.run(["powercfg", "/getactivescheme"], capture_output=True, text=True)
+        info["power_plan"] = out.stdout.strip().rpartition("(")[2].rstrip(")") or None
+    return info
+
+
 def hardware_info() -> dict:
     info = {
         "os": platform.platform(),
@@ -133,6 +144,7 @@ def base_record(cfg: dict, task: str, mock: bool, backend_version: str) -> dict:
         "backend_version": backend_version,
         "git": git_info(),
         "hardware": hardware_info(),
+        "power": power_info(),
         "env": {k: os.environ[k] for k in ("CUDA_VISIBLE_DEVICES",) if k in os.environ},
     }
 

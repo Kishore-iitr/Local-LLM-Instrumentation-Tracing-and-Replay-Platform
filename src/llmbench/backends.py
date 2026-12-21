@@ -49,6 +49,7 @@ class GenerationResult:
     finish_reason: str = ""
     ok: bool = True
     error: str = ""
+    suspended_ms: float = 0.0  # system sleep inside this request (set by the runner)
 
     @property
     def prefill_tps(self) -> float | None:
@@ -213,6 +214,8 @@ class MockBackend:
         self.jitter = float(m.get("jitter", 0.05))
         self.accuracy = float(m.get("accuracy", 0.6))
         self.fail_load = bool(m.get("fail_load", False))
+        # mock only: report a simulated system sleep on this call number (once per process)
+        self.suspend_at = m.get("suspend_once_at_call")
         self.tag = f"{cfg['model'].get('quant', '')}-{cfg['backend'].get('device', '')}"
         self.pid = None
         self.load_s: float | None = None
@@ -232,6 +235,18 @@ class MockBackend:
     def _rng(self, prompt: str, salt: str = "") -> random.Random:
         h = hashlib.sha256((self.tag + salt + prompt).encode()).hexdigest()
         return random.Random(int(h[:16], 16))
+
+    _calls: dict[str, int] = {}
+    _fired: set[str] = set()
+
+    def simulated_suspend_ms(self) -> float:
+        key = self.cfg["name"]
+        MockBackend._calls[key] = MockBackend._calls.get(key, 0) + 1
+        if (self.suspend_at is not None and key not in MockBackend._fired
+                and MockBackend._calls[key] == int(self.suspend_at)):
+            MockBackend._fired.add(key)
+            return 3_600_000.0
+        return 0.0
 
     def generate(self, prompt: str, p: GenParams) -> GenerationResult:
         rng = self._rng(prompt)

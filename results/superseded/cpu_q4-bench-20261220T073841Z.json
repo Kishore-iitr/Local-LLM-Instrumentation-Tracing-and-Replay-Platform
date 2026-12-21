@@ -1,0 +1,263 @@
+{
+  "run_id": "cpu_q4-bench-20261220T073841Z",
+  "task": "bench",
+  "mock": false,
+  "status": "ok",
+  "created_utc": "2026-12-20T07:38:41+00:00",
+  "config": {
+    "model": {
+      "id": "Qwen/Qwen2.5-1.5B-Instruct-GGUF",
+      "revision": "91cad51170dc346986eccefdc2dd33a9da36ead9",
+      "name": "Qwen2.5-1.5B-Instruct",
+      "file": "models/qwen2.5-1.5b-instruct-q4_k_m.gguf",
+      "quant": "Q4_K_M"
+    },
+    "backend": {
+      "kind": "llama_server",
+      "llama_cpp_ref": "b13520",
+      "ctx_size": 4096,
+      "threads": 8,
+      "port": 8089,
+      "extra_args": [
+        "--fit",
+        "off"
+      ],
+      "device": "cpu",
+      "binary": "third_party/llama-b13520-cpu/llama-server.exe",
+      "n_gpu_layers": 0
+    },
+    "inputs": {
+      "prompts": "data/prompts.jsonl",
+      "sha256": "45195b902f3e0ed5617bb5804c4c4d5b620cda74f8f94fed6c998f0053e909ce"
+    },
+    "generation": {
+      "max_tokens": 64,
+      "temperature": 0.0,
+      "top_k": 1,
+      "seed": 42,
+      "ignore_eos": false
+    },
+    "protocol": {
+      "warmup": 3,
+      "repetitions": 3
+    },
+    "quality": {
+      "items": "data/arc_challenge_200.jsonl",
+      "sha256": "ac9cacad0d87fc8933679e92c2e9f43e2ac8630d25e346198f1181778af5f601",
+      "bootstrap_seed": 0,
+      "generation": {
+        "max_tokens": 4,
+        "temperature": 0.0,
+        "top_k": 1,
+        "seed": 42
+      }
+    },
+    "mock": {
+      "prefill_tps": 150,
+      "decode_tps": 15,
+      "jitter": 0.05,
+      "accuracy": 0.6,
+      "fail_load": false
+    },
+    "name": "cpu_q4"
+  },
+  "model_file": {
+    "path": "qwen2.5-1.5b-instruct-q4_k_m.gguf",
+    "exists": true,
+    "size_bytes": 1117320736,
+    "size_mib": 1065.5600891113281,
+    "sha256": "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e"
+  },
+  "backend_version": "version: 1.2.0-dev (build 13520, commit 37ef73b56) | built with Clang 22.1.8 for Windows x86_64",
+  "git": {
+    "commit": "9b84ab428444cafc008e8f8e4de731061db129ae",
+    "dirty": false
+  },
+  "hardware": {
+    "os": "Windows-11-10.0.26200-SP0",
+    "cpu": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+    "cpu_logical": 16,
+    "cpu_physical": 12,
+    "ram_total_gib": 15.63,
+    "python": "3.12.16",
+    "gpu": "NVIDIA GeForce RTX 3050 Laptop GPU",
+    "gpu_vram_total_mib": 4096.0,
+    "gpu_driver": "610.91"
+  },
+  "env": {},
+  "inputs_sha256": "45195b902f3e0ed5617bb5804c4c4d5b620cda74f8f94fed6c998f0053e909ce",
+  "repetitions": [
+    {
+      "n_requests": 100,
+      "ttft_ms_p50": 800.9219999948982,
+      "ttft_ms_p95": 5779.484979994595,
+      "e2e_ms_p50": 3801.930749992607,
+      "e2e_ms_p95": 9585.65548498591,
+      "e2e_ms_mean": 4800.227678002557,
+      "prefill_tps_median": 99.985773172824,
+      "decode_tps_median": 20.911398739245662,
+      "decode_tps_aggregate": 19.290891400865764,
+      "total_gen_tokens": 5245,
+      "total_e2e_s": 480.0227678002557,
+      "vram_peak_mib": 182.8125,
+      "ram_peak_mib": 1936.46875,
+      "load_s": 4.983370100031607
+    },
+    {
+      "n_requests": 100,
+      "ttft_ms_p50": 801.6481499944348,
+      "ttft_ms_p95": 6850.446265022036,
+      "e2e_ms_p50": 3470.872400008375,
+      "e2e_ms_p95": 11454.180505027756,
+      "e2e_ms_mean": 4512.380514998804,
+      "prefill_tps_median": 104.89066831645862,
+      "decode_tps_median": 23.648104414377332,
+      "decode_tps_aggregate": 19.779029661092945,
+      "total_gen_tokens": 5245,
+      "total_e2e_s": 451.2380514998804,
+      "vram_peak_mib": 2015.953125,
+      "ram_peak_mib": 1869.8984375,
+      "load_s": 3.4371967000188306
+    },
+    {
+      "n_requests": 100,
+      "ttft_ms_p50": 502.51824999577366,
+      "ttft_ms_p95": 3431.8015599885257,
+      "e2e_ms_p50": 2709.8832499759737,
+      "e2e_ms_p95": 5800.656894987333,
+      "e2e_ms_mean": 3156.0090889938874,
+      "prefill_tps_median": 173.37943086252142,
+      "decode_tps_median": 28.279668308545567,
+      "decode_tps_aggregate": 27.542919759020194,
+      "total_gen_tokens": 5245,
+      "total_e2e_s": 315.60090889938874,
+      "vram_peak_mib": 93.30859375,
+      "ram_peak_mib": 2235.375,
+      "load_s": 3.4360269000171684
+    }
+  ],
+  "resources": [
+    {
+      "vram_baseline_mib": 799.609375,
+      "vram_peak_device_mib": 982.421875,
+      "vram_peak_mib": 182.8125,
+      "ram_peak_mib": 1936.46875,
+      "load_s": 4.983370100031607
+    },
+    {
+      "vram_baseline_mib": 868.359375,
+      "vram_peak_device_mib": 2884.3125,
+      "vram_peak_mib": 2015.953125,
+      "ram_peak_mib": 1869.8984375,
+      "load_s": 3.4371967000188306
+    },
+    {
+      "vram_baseline_mib": 2616.37109375,
+      "vram_peak_device_mib": 2709.6796875,
+      "vram_peak_mib": 93.30859375,
+      "ram_peak_mib": 2235.375,
+      "load_s": 3.4360269000171684
+    }
+  ],
+  "metrics": {
+    "n_requests": {
+      "mean": 100.0,
+      "std": 0.0,
+      "min": 100.0,
+      "max": 100.0,
+      "n": 3
+    },
+    "ttft_ms_p50": {
+      "mean": 701.6961333283689,
+      "std": 172.49348894985906,
+      "min": 502.51824999577366,
+      "max": 801.6481499944348,
+      "n": 3
+    },
+    "ttft_ms_p95": {
+      "mean": 5353.910935001719,
+      "std": 1748.6045452423234,
+      "min": 3431.8015599885257,
+      "max": 6850.446265022036,
+      "n": 3
+    },
+    "e2e_ms_p50": {
+      "mean": 3327.5621333256518,
+      "std": 559.9511674919962,
+      "min": 2709.8832499759737,
+      "max": 3801.930749992607,
+      "n": 3
+    },
+    "e2e_ms_p95": {
+      "mean": 8946.830961667,
+      "std": 2880.391445796274,
+      "min": 5800.656894987333,
+      "max": 11454.180505027756,
+      "n": 3
+    },
+    "e2e_ms_mean": {
+      "mean": 4156.205760665082,
+      "std": 878.0712008880201,
+      "min": 3156.0090889938874,
+      "max": 4800.227678002557,
+      "n": 3
+    },
+    "prefill_tps_median": {
+      "mean": 126.08529078393468,
+      "std": 41.03128396019616,
+      "min": 99.985773172824,
+      "max": 173.37943086252142,
+      "n": 3
+    },
+    "decode_tps_median": {
+      "mean": 24.279723820722854,
+      "std": 3.72452096481171,
+      "min": 20.911398739245662,
+      "max": 28.279668308545567,
+      "n": 3
+    },
+    "decode_tps_aggregate": {
+      "mean": 22.204280273659634,
+      "std": 4.629835138129926,
+      "min": 19.290891400865764,
+      "max": 27.542919759020194,
+      "n": 3
+    },
+    "total_gen_tokens": {
+      "mean": 5245.0,
+      "std": 0.0,
+      "min": 5245.0,
+      "max": 5245.0,
+      "n": 3
+    },
+    "total_e2e_s": {
+      "mean": 415.62057606650825,
+      "std": 87.80712008880201,
+      "min": 315.60090889938874,
+      "max": 480.0227678002557,
+      "n": 3
+    },
+    "vram_peak_mib": {
+      "mean": 764.0247395833334,
+      "std": 1085.1249923246116,
+      "min": 93.30859375,
+      "max": 2015.953125,
+      "n": 3
+    },
+    "ram_peak_mib": {
+      "mean": 2013.9140625,
+      "std": 194.65767838791024,
+      "min": 1869.8984375,
+      "max": 2235.375,
+      "n": 3
+    },
+    "load_s": {
+      "mean": 3.952197900022535,
+      "std": 0.8930215124293885,
+      "min": 3.4360269000171684,
+      "max": 4.983370100031607,
+      "n": 3
+    }
+  },
+  "requests_file": "cpu_q4-bench-20261220T073841Z.requests.jsonl"
+}

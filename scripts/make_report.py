@@ -23,7 +23,7 @@ def main() -> None:
     ap.add_argument("--results", type=Path, default=RESULTS)
     a = ap.parse_args()
     try:
-        out = build_report(a.results)
+        out = build_report(a.results, readme=RESULTS.parent / "README.md")
     except MockRunError as exc:
         sys.exit(f"refusing: {exc}")
     print("wrote", out["summary"], out["bullets"], *out["charts"], sep="\n  ")

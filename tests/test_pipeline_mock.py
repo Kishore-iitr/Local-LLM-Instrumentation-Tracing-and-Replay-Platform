@@ -148,3 +148,28 @@ def test_diff_requests_divergence_position():
     assert d["rows"][0]["first_divergence_char"] == 6
     assert d["total_time_ratio_tgt_over_src"] == 0.5
     assert d["outputs_identical"] == 0
+
+
+def test_repetition_with_system_suspend_is_discarded_and_redone(tmp_results):
+    from llmbench.backends import MockBackend
+
+    MockBackend._calls.clear()
+    MockBackend._fired.clear()
+    c = cfg("gpu_q4")
+    c["name"] = "suspend_test"
+    c["mock"]["suspend_once_at_call"] = 5
+    rec = json.loads(run_bench(c, mock=True).read_text(encoding="utf-8"))
+    assert rec["status"] == "ok"
+    assert len(rec["repetitions"]) == 2
+    assert len(rec["discarded_repetitions"]) == 1
+    assert rec["discarded_repetitions"][0]["rep"] == 1
+    reqs = load_requests({**rec, "_path": str(tmp_results / "mock" / "runs" / "x.json")})
+    assert max(r["suspended_ms"] for r in reqs) < 1000
+
+
+def test_suspend_clock_reports_no_sleep_for_a_short_block():
+    from llmbench.suspend import SuspendClock
+
+    with SuspendClock() as c:
+        sum(range(10_000))
+    assert not c.suspended and c.suspended_ms < 1000

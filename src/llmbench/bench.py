@@ -12,6 +12,7 @@ from .metrics import aggregate_reps, bootstrap_ci, summarize_requests
 from .monitor import ResourceMonitor
 from .prompts import chatml, load_verified
 from .runrecord import base_record, resolve, run_dir, write_run
+from .suspend import SUSPEND_THRESHOLD_MS, SuspendClock
 
 
 def text_sha(text: str) -> str:
@@ -60,15 +61,15 @@ def run_requests(cfg: dict, items: list[dict], mock: bool, rep: int, warmup_item
         mon.attach(backend.pid)
     records = []
     try:
-        for it in warmup_items:
-            res = backend.generate(it["prompt"], params)
-            records.append(_request_record(it["id"], it["bucket"], it["prompt"], params, rep,
-                                           True, res, time.time()))
-        for it in items:
-            t = time.time()
-            res = backend.generate(it["prompt"], params)
-            records.append(_request_record(it["id"], it["bucket"], it["prompt"], params, rep,
-                                           False, res, t))
+        for warm, batch in ((True, warmup_items), (False, items)):
+            for it in batch:
+                t = time.time()
+                with SuspendClock() as clock:
+                    res = backend.generate(it["prompt"], params)
+                sim = getattr(backend, "simulated_suspend_ms", None)
+                res.suspended_ms = clock.suspended_ms + (sim() if sim else 0.0)
+                records.append(_request_record(it["id"], it["bucket"], it["prompt"], params,
+                                               rep, warm, res, t))
     finally:
         resources = mon.stop() if mon else {"vram_peak_mib": None, "ram_peak_mib": None}
         resources["load_s"] = backend.load_s
@@ -100,13 +101,30 @@ def run_bench(cfg: dict, mock: bool, backend_factory=None) -> Path:
     record = base_record(cfg, "bench", mock, version_backend.version())
     record["inputs_sha256"] = cfg["inputs"]["sha256"]
     all_requests, rep_metrics, rep_resources = [], [], []
+    max_attempts = int(cfg.get("protocol", {}).get("max_attempts_per_rep", 3))
+    record["discarded_repetitions"] = []
     for rep in range(1, reps + 1):
-        try:
-            reqs, res = run_requests(cfg, items, mock, rep, warmup_items(cfg), params,
-                                     backend=backend_factory() if backend_factory else None)
-        except DidNotFitError as exc:
-            record["status"] = "did_not_fit"
-            record["did_not_fit_reason"] = str(exc)[-2000:]
+        for attempt in range(1, max_attempts + 1):
+            try:
+                reqs, res = run_requests(cfg, items, mock, rep, warmup_items(cfg), params,
+                                         backend=backend_factory() if backend_factory else None)
+            except DidNotFitError as exc:
+                record["status"] = "did_not_fit"
+                record["did_not_fit_reason"] = str(exc)[-2000:]
+                break
+            slept = [r for r in reqs if r["suspended_ms"] > SUSPEND_THRESHOLD_MS]
+            if not slept:
+                break
+            # the machine slept during this repetition: its latencies are meaningless
+            record["discarded_repetitions"].append({
+                "rep": rep, "attempt": attempt, "reason": "system suspend during request",
+                "requests": [r["id"] for r in slept],
+                "suspended_ms": sum(r["suspended_ms"] for r in slept)})
+        else:
+            record["status"] = "invalid"
+            record["invalid_reason"] = f"rep {rep}: system suspended in {max_attempts} attempts"
+            break
+        if record["status"] != "ok":
             break
         all_requests += reqs
         m = summarize_requests(reqs)

@@ -9,6 +9,7 @@ from .backends import GenParams
 from .bench import run_requests, text_sha, warmup_items
 from .metrics import percentile
 from .runrecord import RESULTS, base_record, load_requests, write_run
+from .suspend import SUSPEND_THRESHOLD_MS
 
 
 class TraceError(ValueError):
@@ -91,6 +92,8 @@ def replay(source_run: dict, target_cfg: dict, mock: bool, rep: int = 1,
     record["replay_of"] = {"run_id": source_run["run_id"], "rep": rep}
     reqs, res = run_requests(target_cfg, items, mock, 1, warmup_items(target_cfg), params,
                              backend=backend)
+    if any(r["suspended_ms"] > SUSPEND_THRESHOLD_MS for r in reqs):
+        raise RuntimeError("the system slept during the replay; run it again")
     record["resources"] = [res]
     tgt_path = write_run(record, reqs, mock)
     diff = diff_requests(src, [r for r in reqs if not r["warmup"]])

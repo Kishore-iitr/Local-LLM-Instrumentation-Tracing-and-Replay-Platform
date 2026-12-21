@@ -14,6 +14,7 @@ from .events import parse_stream, summarize
 from .metrics import mean_spread, safe_rate
 from .prompts import chatml, load_verified
 from .runrecord import base_record, resolve, write_run
+from .suspend import SuspendClock
 
 MODES = ("off", "timing", "full")
 
@@ -71,10 +72,19 @@ def run_overhead(cfg: dict, mock: bool) -> object:
         for r in rows:
             prompt = chatml(r["text"])
             for mode in modes:
-                if mock:
-                    events, wall = mock_telemetry(cfg, prompt, mode)
+                for _attempt in range(3):  # redo a sample if the machine slept during it
+                    with SuspendClock() as clock:
+                        if mock:
+                            events, wall = mock_telemetry(cfg, prompt, mode)
+                        else:
+                            events, wall = run_telemetry(telemetry_cmd(cfg, prompt, mode))
+                    if not clock.suspended:
+                        break
+                    record.setdefault("discarded_samples", []).append(
+                        {"id": r["id"], "rep": rep, "mode": mode,
+                         "suspended_ms": clock.suspended_ms})
                 else:
-                    events, wall = run_telemetry(telemetry_cmd(cfg, prompt, mode))
+                    raise RuntimeError(f"system kept suspending during {r['id']} {mode}")
                 s = summarize(events)
                 summ = s["summary"]
                 if summ is None:
