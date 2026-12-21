@@ -173,3 +173,50 @@ def test_suspend_clock_reports_no_sleep_for_a_short_block():
     with SuspendClock() as c:
         sum(range(10_000))
     assert not c.suspended and c.suspended_ms < 1000
+
+
+def test_repetition_with_busy_gpu_is_discarded_and_redone(tmp_results):
+    from llmbench.backends import make_backend
+
+    c = cfg("gpu_q4")
+    c["name"] = "busy_test"
+    after = iter([300.0, 2500.0, 400.0])  # rep 2, attempt 1 is contended
+
+    def factory():
+        b = make_backend(c, True)
+        b.simulated_vram_after_mib = lambda: next(after)
+        return b
+
+    c["protocol"]["repetitions"] = 2
+    path = run_bench(c, mock=True, backend_factory=factory)
+    rec = json.loads(path.read_text(encoding="utf-8"))
+    assert rec["status"] == "ok" and len(rec["repetitions"]) == 2
+    (d,) = rec["discarded_repetitions"]
+    assert (d["rep"], d["attempt"], d["vram_after_mib"]) == (2, 1, 2500.0)
+
+
+def test_vram_limit_applies_to_gpu_configs_only():
+    from llmbench.bench import gpu_contended
+
+    busy = {"vram_baseline_mib": 3000.0}
+    assert gpu_contended(cfg("gpu_q4"), busy)
+    assert not gpu_contended(cfg("cpu_q4"), busy)
+    assert not gpu_contended(cfg("gpu_q4"), {"vram_baseline_mib": 900.0, "vram_after_mib": 800.0})
+
+
+def test_wait_for_free_gpu_waits_then_gives_up():
+    from llmbench.monitor import GpuBusyError, wait_for_free_gpu
+
+    vals = iter([3000.0, 2000.0, 900.0])
+    assert wait_for_free_gpu(1200, 60, read=lambda: next(vals), sleep=lambda s: None) == 20
+    with pytest.raises(GpuBusyError):
+        wait_for_free_gpu(1200, 20, read=lambda: 3000.0, sleep=lambda s: None)
+
+
+def test_decode_slowdown_uses_mean_decode_rates():
+    from llmbench.report import decode_slowdown_pct
+
+    over = {"metrics": {"modes": {"off": {"decode_tps": {"mean": 20.0}},
+                                  "timing": {"decode_tps": {"mean": 16.0}}, "full": {}}}}
+    assert decode_slowdown_pct(over, "timing") == pytest.approx(25.0)
+    assert decode_slowdown_pct(over, "full") is None

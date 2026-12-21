@@ -9,7 +9,7 @@ from pathlib import Path
 from . import grader
 from .backends import DidNotFitError, GenParams, make_backend
 from .metrics import aggregate_reps, bootstrap_ci, summarize_requests
-from .monitor import ResourceMonitor
+from .monitor import ResourceMonitor, gpu_used_mib, wait_for_free_gpu
 from .prompts import chatml, load_verified
 from .runrecord import base_record, resolve, run_dir, write_run
 from .suspend import SUSPEND_THRESHOLD_MS, SuspendClock
@@ -55,6 +55,10 @@ def run_requests(cfg: dict, items: list[dict], mock: bool, rep: int, warmup_item
     backend = backend or make_backend(cfg, mock, _server_log(cfg, mock, rep))
     if prepare:
         prepare(backend)
+    limit = vram_limit(cfg)
+    waited = 0.0
+    if limit is not None and not mock:
+        waited = wait_for_free_gpu(limit, float(cfg["protocol"].get("max_wait_s", 0)))
     mon = ResourceMonitor() if not mock else None
     backend.start()
     if mon:
@@ -74,7 +78,27 @@ def run_requests(cfg: dict, items: list[dict], mock: bool, rep: int, warmup_item
         resources = mon.stop() if mon else {"vram_peak_mib": None, "ram_peak_mib": None}
         resources["load_s"] = backend.load_s
         backend.stop()
+    if limit is not None:
+        if not mock:
+            time.sleep(3)  # let the driver release the server's memory
+            resources["vram_after_mib"] = gpu_used_mib()
+            resources["gpu_wait_s"] = waited
+        elif hasattr(backend, "simulated_vram_after_mib"):
+            resources["vram_after_mib"] = backend.simulated_vram_after_mib()
     return records, resources
+
+
+def vram_limit(cfg: dict) -> float | None:
+    if cfg["backend"].get("device") != "gpu":
+        return None
+    return cfg.get("protocol", {}).get("max_vram_baseline_mib")
+
+
+def gpu_contended(cfg: dict, resources: dict) -> bool:
+    """Other programs held more VRAM than allowed before or after the repetition."""
+    limit = vram_limit(cfg)
+    return limit is not None and any(
+        (resources.get(k) or 0) > limit for k in ("vram_baseline_mib", "vram_after_mib"))
 
 
 def bench_items(cfg: dict) -> list[dict]:
@@ -113,8 +137,16 @@ def run_bench(cfg: dict, mock: bool, backend_factory=None) -> Path:
                 record["did_not_fit_reason"] = str(exc)[-2000:]
                 break
             slept = [r for r in reqs if r["suspended_ms"] > SUSPEND_THRESHOLD_MS]
-            if not slept:
+            busy = gpu_contended(cfg, res)
+            if not slept and not busy:
                 break
+            if busy:
+                record["discarded_repetitions"].append({
+                    "rep": rep, "attempt": attempt, "reason": "GPU memory used by other programs",
+                    "vram_baseline_mib": res.get("vram_baseline_mib"),
+                    "vram_after_mib": res.get("vram_after_mib"),
+                    "decode_tps_median": summarize_requests(reqs)["decode_tps_median"]})
+                continue
             # the machine slept during this repetition: its latencies are meaningless
             record["discarded_repetitions"].append({
                 "rep": rep, "attempt": attempt, "reason": "system suspend during request",
@@ -122,7 +154,7 @@ def run_bench(cfg: dict, mock: bool, backend_factory=None) -> Path:
                 "suspended_ms": sum(r["suspended_ms"] for r in slept)})
         else:
             record["status"] = "invalid"
-            record["invalid_reason"] = f"rep {rep}: system suspended in {max_attempts} attempts"
+            record["invalid_reason"] = f"rep {rep}: disturbed in all {max_attempts} attempts"
             break
         if record["status"] != "ok":
             break

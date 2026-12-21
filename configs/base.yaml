@@ -27,6 +27,10 @@ generation:            # greedy, fixed seed, fixed length cap
 protocol:
   warmup: 3            # warm-up requests per repetition, excluded from metrics
   repetitions: 3       # fresh server start per repetition
+  # GPU runs only: VRAM other programs may hold before/after a repetition. Waits for it,
+  # and discards the repetition if it is exceeded afterwards.
+  max_vram_baseline_mib: 1200
+  max_wait_s: 21600
 
 quality:
   items: data/arc_challenge_200.jsonl

@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 
 from .backends import GenParams
-from .bench import run_requests, text_sha, warmup_items
+from .bench import gpu_contended, run_requests, text_sha, warmup_items
 from .metrics import percentile
 from .runrecord import RESULTS, base_record, load_requests, write_run
 from .suspend import SUSPEND_THRESHOLD_MS
@@ -94,6 +94,8 @@ def replay(source_run: dict, target_cfg: dict, mock: bool, rep: int = 1,
                              backend=backend)
     if any(r["suspended_ms"] > SUSPEND_THRESHOLD_MS for r in reqs):
         raise RuntimeError("the system slept during the replay; run it again")
+    if gpu_contended(target_cfg, res):
+        raise RuntimeError("other programs used too much GPU memory; run it again")
     record["resources"] = [res]
     tgt_path = write_run(record, reqs, mock)
     diff = diff_requests(src, [r for r in reqs if not r["warmup"]])

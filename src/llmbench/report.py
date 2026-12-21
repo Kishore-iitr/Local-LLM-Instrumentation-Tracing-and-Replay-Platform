@@ -148,6 +148,12 @@ def quality_table(quality: dict[str, dict], base: Path) -> tuple[list[str], dict
     return lines, diffs
 
 
+def decode_slowdown_pct(over: dict, mode: str) -> float | None:
+    modes = over["metrics"]["modes"]
+    off, on = (((modes.get(m) or {}).get("decode_tps") or {}).get("mean") for m in ("off", mode))
+    return (off / on - 1) * 100 if off and on else None
+
+
 def overhead_table(over: dict | None, base: Path) -> list[str]:
     if not over:
         return ["No overhead run."]
@@ -159,13 +165,17 @@ def overhead_table(over: dict | None, base: Path) -> list[str]:
         "excluded).",
         "",
         "| trace mode | compute time per repetition (ms) | decode tok/s | events per request | "
-        "overhead vs off (%) |",
-        "|---|---|---|---|---|",
+        "overhead vs off (%) | decode-only slowdown (%) |",
+        "|---|---|---|---|---|---|",
     ]
     for mode, e in over["metrics"]["modes"].items():
         lines.append(f"| {mode} | {fmt_ms(e['compute_ms_total'], 0)} | {fmt_ms(e['decode_tps'])} | "
                      f"{fmt_ms(e['events_per_request'], 0)} | "
-                     f"{fmt_ms(e.get('overhead_pct')) if mode != 'off' else 'baseline'} |")
+                     f"{fmt_ms(e.get('overhead_pct')) if mode != 'off' else 'baseline'} | "
+                     f"{fmt(decode_slowdown_pct(over, mode)) if mode != 'off' else 'baseline'} |")
+    lines += ["", "Overhead is on prefill + decode compute time, so it depends on the "
+              "prompt/output mix. "
+              "Decode-only slowdown is the ratio of the mean decode tok/s (off / mode) minus 1."]
     return lines
 
 
@@ -357,6 +367,10 @@ def bullet_values(bench: dict, quality: dict, over: dict | None, base: Path) -> 
             if e and e.get("overhead_pct"):
                 put(f"overhead_{mode}", round(e["overhead_pct"]["mean"], 1),
                     f"{rel(over['_path'], base)} → metrics.modes.{mode}.overhead_pct.mean")
+                slow = decode_slowdown_pct(over, mode)
+                if slow is not None:
+                    put(f"decode_slowdown_{mode}", round(slow, 1),
+                        f"{rel(over['_path'], base)} → modes.off / modes.{mode} decode_tps.mean")
     return vals
 
 
@@ -387,16 +401,22 @@ def bullets_markdown(vals: dict) -> str:
     if f16_dev:
         lines += [f"Note: the Q4 figure is GPU decode throughput; the F16 figure is from: "
                   f"{f16_dev}. `{{overhead}}` is the per-node timing trace (`--trace timing`); "
-                  "full tracing (tensor stats + attention capture) is listed below.", ""]
+                  "full tracing (tensor stats + attention capture) is listed below. It covers "
+                  "prefill + "
+                  "decode on the CPU build; decode alone slows by {decode_slowdown_timing}%.", ""]
+        lines[-2] = fill_template(lines[-2], vals, {
+            "decode_slowdown_timing": "decode_slowdown_timing"})
     alt = (
         "Benchmarked {model} GGUF quantizations with a reproducible harness (pinned "
         "llama.cpp, 100-prompt SHA-256-checked set, 3 repetitions): Q4_K_M decodes at "
         "{q4_tps} tok/s on a 4 GB RTX 3050 laptop GPU; ARC-Challenge accuracy {q4_acc}% (Q4) vs "
-        "{f16_acc}% (F16); C++ graph tracing costs {overhead_timing}% (timing) / "
-        "{overhead_full}% (full tensor stats)."
+        "{f16_acc}% (F16); per-node C++ graph timing adds {overhead_timing}% to CPU prefill + "
+        "decode time "
+        "({decode_slowdown_timing}% on decode alone); full tensor stats add {overhead_full}%."
     )
     alt_filled = fill_template(alt, vals, {k: k for k in (
-        "model", "q4_tps", "q4_acc", "f16_acc", "overhead_timing", "overhead_full")})
+        "model", "q4_tps", "q4_acc", "f16_acc", "overhead_timing", "overhead_full",
+        "decode_slowdown_timing")})
     lines += ["## Alternative wording", "", f"- {alt_filled}", "", "## Sources", "",
               "| field | value | source |", "|---|---|---|"]
     for k, v in vals.items():

@@ -36,6 +36,28 @@ def gpu_used_mib() -> float | None:
     return pynvml.nvmlDeviceGetMemoryInfo(h).used / 2**20
 
 
+class GpuBusyError(RuntimeError):
+    pass
+
+
+def wait_for_free_gpu(limit_mib: float, timeout_s: float, poll_s: float = 10.0,
+                      read=None, sleep=time.sleep) -> float:
+    """Block until other programs hold at most `limit_mib` of VRAM; return seconds waited."""
+    read = read or gpu_used_mib
+    waited = 0.0
+    while True:
+        used = read()
+        if used is None or used <= limit_mib:
+            return waited
+        if waited >= timeout_s:
+            raise GpuBusyError(f"{used:.0f} MiB of VRAM in use by other programs after waiting "
+                               f"{waited:.0f} s (limit {limit_mib:.0f} MiB)")
+        if waited == 0:
+            print(f"waiting: {used:.0f} MiB of VRAM in use, limit {limit_mib:.0f} MiB", flush=True)
+        sleep(poll_s)
+        waited += poll_s
+
+
 class ResourceMonitor:
     def __init__(self, interval_s: float = 0.1):
         self.interval_s = interval_s
