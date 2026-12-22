@@ -4,21 +4,22 @@ Any `{placeholder}` left below has no result file yet.
 
 ## Template, filled
 
-- Built a C++/Python LLM telemetry and trace-replay platform; benchmarked Qwen2.5-1.5B-Instruct at Q4/Q8/F16 on a 4 GB laptop GPU: {q4_tps} vs 10.2 tokens/s at 75.5% vs 76.0% accuracy, with 22.1% tracing overhead.
+- Built a C++/Python LLM telemetry and trace-replay platform; benchmarked Qwen2.5-1.5B-Instruct at Q4/Q8/F16 on a 4 GB laptop GPU: 88.8 vs 33.6 tokens/s at 75.5% vs 76.0% accuracy, with 22.1% tracing overhead.
 
-Note: the Q4 figure is GPU decode throughput; the F16 figure is from: CPU. `{overhead}` is the per-node timing trace (`--trace timing`); full tracing (tensor stats + attention capture) is listed below. It covers prefill + decode on the CPU build; decode alone slows by 59.8%.
+Note: the Q4 figure is GPU decode throughput; the F16 figure is from: GPU. `{overhead}` is the per-node timing trace (`--trace timing`); full tracing (tensor stats + attention capture) is listed below. It covers prefill + decode on the CPU build; decode alone slows by 59.8%.
 
 ## Alternative wording
 
-- Benchmarked Qwen2.5-1.5B-Instruct GGUF quantizations with a reproducible harness (pinned llama.cpp, 100-prompt SHA-256-checked set, 3 repetitions): Q4_K_M decodes at {q4_tps} tok/s on a 4 GB RTX 3050 laptop GPU; ARC-Challenge accuracy 75.5% (Q4) vs 76.0% (F16); per-node C++ graph timing adds 22.1% to CPU prefill + decode time (59.8% on decode alone); full tensor stats add 878.9%.
+- Benchmarked Qwen2.5-1.5B-Instruct GGUF quantizations with a reproducible harness (pinned llama.cpp, 100-prompt SHA-256-checked set, 3 repetitions): Q4_K_M decodes at 88.8 tok/s on a 4 GB RTX 3050 laptop GPU; ARC-Challenge accuracy 75.5% (Q4) vs 76.0% (F16); per-node C++ graph timing adds 22.1% to CPU prefill + decode time (59.8% on decode alone); full tensor stats add 878.9%.
 
 ## Sources
 
 | field | value | source |
 |---|---|---|
 | model | Qwen2.5-1.5B-Instruct | `config.model.name` |
-| f16_tps | 10.2 | `runs/cpu_f16-bench-20261221T125032Z.json → metrics.decode_tps_median.mean` |
-| f16_device | CPU | `gpu_f16 status` |
+| q4_tps | 88.8 | `runs/gpu_q4-bench-20261222T082239Z.json → metrics.decode_tps_median.mean` |
+| f16_tps | 33.6 | `runs/gpu_f16-bench-20261222T083207Z.json → metrics.decode_tps_median.mean` |
+| f16_device | GPU | `gpu_f16 status ok` |
 | q4_acc | 75.5 | `runs/gpu_q4-quality-20261220T073624Z.json → metrics.accuracy` |
 | f16_acc | 76.0 | `runs/gpu_f16-quality-20261220T073713Z.json → metrics.accuracy` |
 | overhead_timing | 22.1 | `runs/overhead_cpu_q4-overhead-20261221T133858Z.json → metrics.modes.timing.overhead_pct.mean` |

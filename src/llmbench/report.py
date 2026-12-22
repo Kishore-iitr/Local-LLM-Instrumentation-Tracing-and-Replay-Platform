@@ -224,6 +224,25 @@ def stability_table(bench: dict[str, dict], superseded: dict[str, dict]) -> list
     return [*lines, ""]
 
 
+def run_provenance(runs: list[dict]) -> list[str]:
+    """One line per (git commit, power state) group of the reported runs, with their dates."""
+    groups: dict[tuple, list[dict]] = {}
+    for r in runs:
+        pw = r.get("power") or {}
+        key = (r.get("git", {}).get("commit", "")[:10], pw.get("plugged_in"), pw.get("power_plan"))
+        groups.setdefault(key, []).append(r)
+    out = []
+    for (commit, plugged, plan), rs in sorted(groups.items(), key=lambda kv: min(
+            r["created_utc"] for r in kv[1])):
+        days = sorted({r["created_utc"][:10] for r in rs})
+        names = ", ".join(sorted(f"{r['config']['name']} {r['task']}" for r in rs))
+        power = ("power state not recorded" if plugged is None
+                 else f"plugged in = {plugged}, power plan = {plan}")
+        out.append(f"- Runs at git `{commit}` on {' to '.join([days[0], days[-1]][:len(days)])} "
+                   f"(UTC), {power}: {names}")
+    return out
+
+
 def update_readme(readme: Path, summary_lines: list[str]) -> None:
     """Replace the block between the RESULTS markers with the generated summary."""
     start, end = "<!-- RESULTS:START -->", "<!-- RESULTS:END -->"
@@ -310,7 +329,8 @@ def make_charts(bench: dict, quality: dict, over: dict | None, out_dir: Path) ->
         ax.bar(modes, [v["mean"] for v in vals], yerr=[v["std"] for v in vals], capsize=5,
                color=["#2a6fdb", "#c0392b"][: len(modes)])
         for i, v in enumerate(vals):
-            ax.text(i, v["mean"], f"{v['mean']:.1f}%", ha="center", va="bottom")
+            ax.text(i, v["mean"] + v["std"], f"{v['mean']:.1f}%", ha="center", va="bottom")
+        ax.margins(y=0.12)
         ax.set_ylabel("slowdown vs. tracing off (%)")
         ax.set_title("C++ telemetry overhead (CPU, prefill + decode)")
         ax.grid(axis="y", alpha=0.3)
@@ -440,7 +460,6 @@ def build_report(results_dir: Path, readme: Path | None = None) -> dict:
     charts = make_charts(bench, quality, over, results_dir / "charts")
     qlines, _ = quality_table(quality, results_dir)
     any_run = next(iter(bench.values()), runs[0])
-    power = any_run.get("power", {})
     hw = any_run.get("hardware", {})
     lines = [
         "# Benchmark summary",
@@ -453,9 +472,7 @@ def build_report(results_dir: Path, readme: Path | None = None) -> dict:
         f"- Backend: {any_run.get('backend_version', '')}",
         f"- Hardware: {hw.get('cpu')}, {hw.get('ram_total_gib')} GiB RAM, {hw.get('gpu')} "
         f"({fmt(hw.get('gpu_vram_total_mib'), 0)} MiB), driver {hw.get('gpu_driver')}",
-        f"- Power: plugged in = {power.get('plugged_in')}, Windows power plan = "
-        f"{power.get('power_plan')}",
-        f"- Git commit at run time: `{any_run.get('git', {}).get('commit', '')[:10]}`",
+        *run_provenance([*bench.values(), *quality.values(), *([over] if over else [])]),
         "",
         "## Latency and throughput",
         "",
