@@ -1,0 +1,32 @@
+>> scripts/run_bench.py configs/gpu_q4.yaml configs/gpu_q8.yaml configs/gpu_f16.yaml
+gpu_q4: status=ok decode_tps_median(mean over reps)=81.17468528603634 -> C:\Users\KISHORE S\Desktop\projects\Local-LLM-Instrumentation-Tracing-and-Replay-Platform\results\runs\gpu_q4-bench-20261219T171622Z.json
+gpu_q8: status=ok decode_tps_median(mean over reps)=58.056539128718725 -> C:\Users\KISHORE S\Desktop\projects\Local-LLM-Instrumentation-Tracing-and-Replay-Platform\results\runs\gpu_q8-bench-20261219T172032Z.json
+gpu_f16: status=ok decode_tps_median(mean over reps)=27.911490228303848 -> C:\Users\KISHORE S\Desktop\projects\Local-LLM-Instrumentation-Tracing-and-Replay-Platform\results\runs\gpu_f16-bench-20261219T172610Z.json
+>> scripts/run_quality.py configs/gpu_q4.yaml configs/gpu_q8.yaml configs/gpu_f16.yaml
+gpu_q4: status=ok metrics={'n_items': 200, 'accuracy': 0.755, 'ci95_lo': 0.695, 'ci95_hi': 0.815, 'parse_rate': 1.0, 'bootstrap': {'n_boot': 10000, 'method': 'percentile', 'seed': 0}} -> C:\Users\KISHORE S\Desktop\projects\Local-LLM-Instrumentation-Tracing-and-Replay-Platform\results\runs\gpu_q4-quality-20261220T073624Z.json
+gpu_q8: status=ok metrics={'n_items': 200, 'accuracy': 0.745, 'ci95_lo': 0.685, 'ci95_hi': 0.805, 'parse_rate': 1.0, 'bootstrap': {'n_boot': 10000, 'method': 'percentile', 'seed': 0}} -> C:\Users\KISHORE S\Desktop\projects\Local-LLM-Instrumentation-Tracing-and-Replay-Platform\results\runs\gpu_q8-quality-20261220T073648Z.json
+gpu_f16: status=ok metrics={'n_items': 200, 'accuracy': 0.76, 'ci95_lo': 0.7, 'ci95_hi': 0.82, 'parse_rate': 1.0, 'bootstrap': {'n_boot': 10000, 'method': 'percentile', 'seed': 0}} -> C:\Users\KISHORE S\Desktop\projects\Local-LLM-Instrumentation-Tracing-and-Replay-Platform\results\runs\gpu_f16-quality-20261220T073713Z.json
+>> scripts/run_bench.py configs/cpu_q4.yaml configs/cpu_q8.yaml configs/cpu_f16.yaml
+cpu_q4: status=ok decode_tps_median(mean over reps)=24.279723820722854 -> C:\Users\KISHORE S\Desktop\projects\Local-LLM-Instrumentation-Tracing-and-Replay-Platform\results\runs\cpu_q4-bench-20261220T073841Z.json
+cpu_q8: status=ok decode_tps_median(mean over reps)=19.640650974799502 -> C:\Users\KISHORE S\Desktop\projects\Local-LLM-Instrumentation-Tracing-and-Replay-Platform\results\runs\cpu_q8-bench-20261220T075947Z.json
+cpu_f16: status=ok decode_tps_median(mean over reps)=10.144541874400591 -> C:\Users\KISHORE S\Desktop\projects\Local-LLM-Instrumentation-Tracing-and-Replay-Platform\results\runs\cpu_f16-bench-20261220T082904Z.json
+>> scripts/run_overhead.py configs/overhead_cpu_q4.yaml
+off {'compute_ms_total': 43046.94066666667, 'decode_tps': 21.05966076994523, 'events_per_request': 2.0}
+timing {'compute_ms_total': 55500.88566666667, 'decode_tps': 12.374337660917478, 'events_per_request': 35449.2, 'overhead_pct': 28.93322879989705}
+full {'compute_ms_total': 28273921.382666662, 'decode_tps': 0.6501743622636954, 'events_per_request': 63733.7, 'overhead_pct': 64993.33457802856}
+-> C:\Users\KISHORE S\Desktop\projects\Local-LLM-Instrumentation-Tracing-and-Replay-Platform\results\runs\overhead_cpu_q4-overhead-20261220T091315Z.json
+>> scripts/replay.py C:\Users\KISHORE S\Desktop\projects\Local-LLM-Instrumentation-Tracing-and-Replay-Platform\results\runs\gpu_q8-bench-20261219T172032Z.json configs/gpu_q4.yaml
+total 105.52s -> 97.62s, identical outputs 23/100
+run: C:\Users\KISHORE S\Desktop\projects\Local-LLM-Instrumentation-Tracing-and-Replay-Platform\results\runs\gpu_q4-replay-20261221T085606Z.json 
+diff: C:\Users\KISHORE S\Desktop\projects\Local-LLM-Instrumentation-Tracing-and-Replay-Platform\results\replays\gpu_q8__vs__gpu_q4.json and C:\Users\KISHORE S\Desktop\projects\Local-LLM-Instrumentation-Tracing-and-Replay-Platform\results\replays\gpu_q8__vs__gpu_q4.md
+>> scripts/replay.py C:\Users\KISHORE S\Desktop\projects\Local-LLM-Instrumentation-Tracing-and-Replay-Platform\results\runs\gpu_q4-bench-20261219T171622Z.json configs/cpu_q4.yaml
+total 81.55s -> 678.57s, identical outputs 59/100
+run: C:\Users\KISHORE S\Desktop\projects\Local-LLM-Instrumentation-Tracing-and-Replay-Platform\results\runs\cpu_q4-replay-20261221T085752Z.json 
+diff: C:\Users\KISHORE S\Desktop\projects\Local-LLM-Instrumentation-Tracing-and-Replay-Platform\results\replays\gpu_q4__vs__cpu_q4.json and C:\Users\KISHORE S\Desktop\projects\Local-LLM-Instrumentation-Tracing-and-Replay-Platform\results\replays\gpu_q4__vs__cpu_q4.md
+>> scripts/make_report.py
+wrote
+  C:\Users\KISHORE S\Desktop\projects\Local-LLM-Instrumentation-Tracing-and-Replay-Platform\results\summary.md
+  C:\Users\KISHORE S\Desktop\projects\Local-LLM-Instrumentation-Tracing-and-Replay-Platform\results\resume_bullets.md
+  C:\Users\KISHORE S\Desktop\projects\Local-LLM-Instrumentation-Tracing-and-Replay-Platform\results\charts\tps_vs_accuracy.png
+  C:\Users\KISHORE S\Desktop\projects\Local-LLM-Instrumentation-Tracing-and-Replay-Platform\results\charts\latency_cdf.png
+  C:\Users\KISHORE S\Desktop\projects\Local-LLM-Instrumentation-Tracing-and-Replay-Platform\results\charts\overhead.png

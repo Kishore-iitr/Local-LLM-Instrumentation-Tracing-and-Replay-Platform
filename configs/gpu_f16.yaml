@@ -1,0 +1,14 @@
+extends: base.yaml
+name: gpu_f16
+model:
+  file: models/qwen2.5-1.5b-instruct-fp16.gguf
+  quant: F16
+backend:
+  device: gpu
+  binary: third_party/llama-b13520-cuda12.4/llama-server.exe
+  n_gpu_layers: 99
+mock:
+  prefill_tps: 1000
+  decode_tps: 30
+  accuracy: 0.64
+  fail_load: true   # mock only: exercises the did-not-fit path (the real F16 does load)

@@ -1,0 +1,14 @@
+extends: base.yaml
+name: cpu_q8
+model:
+  file: models/qwen2.5-1.5b-instruct-q8_0.gguf
+  quant: Q8_0
+backend:
+  device: cpu
+  binary: third_party/llama-b13520-cpu/llama-server.exe
+  n_gpu_layers: 0
+mock:
+  prefill_tps: 137
+  decode_tps: 11
+  accuracy: 0.63
+  fail_load: false

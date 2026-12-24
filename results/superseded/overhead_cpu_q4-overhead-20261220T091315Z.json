@@ -1,0 +1,204 @@
+{
+  "run_id": "overhead_cpu_q4-overhead-20261220T091315Z",
+  "task": "overhead",
+  "mock": false,
+  "status": "ok",
+  "created_utc": "2026-12-20T09:13:15+00:00",
+  "config": {
+    "model": {
+      "id": "Qwen/Qwen2.5-1.5B-Instruct-GGUF",
+      "revision": "91cad51170dc346986eccefdc2dd33a9da36ead9",
+      "name": "Qwen2.5-1.5B-Instruct",
+      "file": "models/qwen2.5-1.5b-instruct-q4_k_m.gguf",
+      "quant": "Q4_K_M"
+    },
+    "backend": {
+      "kind": "llama_server",
+      "llama_cpp_ref": "b13520",
+      "ctx_size": 4096,
+      "threads": 8,
+      "port": 8089,
+      "extra_args": [
+        "--fit",
+        "off"
+      ],
+      "device": "cpu",
+      "binary": "third_party/llama-b13520-cpu/llama-server.exe",
+      "n_gpu_layers": 0
+    },
+    "inputs": {
+      "prompts": "data/prompts.jsonl",
+      "sha256": "45195b902f3e0ed5617bb5804c4c4d5b620cda74f8f94fed6c998f0053e909ce"
+    },
+    "generation": {
+      "max_tokens": 64,
+      "temperature": 0.0,
+      "top_k": 1,
+      "seed": 42,
+      "ignore_eos": false
+    },
+    "protocol": {
+      "warmup": 3,
+      "repetitions": 3
+    },
+    "quality": {
+      "items": "data/arc_challenge_200.jsonl",
+      "sha256": "ac9cacad0d87fc8933679e92c2e9f43e2ac8630d25e346198f1181778af5f601",
+      "bootstrap_seed": 0,
+      "generation": {
+        "max_tokens": 4,
+        "temperature": 0.0,
+        "top_k": 1,
+        "seed": 42
+      }
+    },
+    "mock": {
+      "prefill_tps": 200,
+      "decode_tps": 20,
+      "jitter": 0.05,
+      "accuracy": 0.6,
+      "fail_load": false,
+      "timing_factor": 1.25,
+      "full_factor": 2.5
+    },
+    "name": "overhead_cpu_q4",
+    "overhead": {
+      "binary": "build/telemetry/Release/llama-telemetry.exe",
+      "llama_cpp_ref": "b13520",
+      "n_predict": 32,
+      "threads": 8,
+      "ctx_size": 2048,
+      "repetitions": 3,
+      "modes": [
+        "off",
+        "timing",
+        "full"
+      ],
+      "prompt_ids": [
+        "s000",
+        "s005",
+        "s017",
+        "s023",
+        "m000",
+        "m001",
+        "m002",
+        "m003",
+        "l000",
+        "l001"
+      ]
+    }
+  },
+  "model_file": {
+    "path": "qwen2.5-1.5b-instruct-q4_k_m.gguf",
+    "exists": true,
+    "size_bytes": 1117320736,
+    "size_mib": 1065.5600891113281,
+    "sha256": "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e"
+  },
+  "backend_version": "llama-telemetry built from llama.cpp b13520",
+  "git": {
+    "commit": "9b84ab428444cafc008e8f8e4de731061db129ae",
+    "dirty": false
+  },
+  "hardware": {
+    "os": "Windows-11-10.0.26200-SP0",
+    "cpu": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+    "cpu_logical": 16,
+    "cpu_physical": 12,
+    "ram_total_gib": 15.63,
+    "python": "3.12.16",
+    "gpu": "NVIDIA GeForce RTX 3050 Laptop GPU",
+    "gpu_vram_total_mib": 4096.0,
+    "gpu_driver": "610.91"
+  },
+  "env": {},
+  "inputs_sha256": "45195b902f3e0ed5617bb5804c4c4d5b620cda74f8f94fed6c998f0053e909ce",
+  "metrics": {
+    "modes": {
+      "off": {
+        "compute_ms_total": {
+          "mean": 43046.94066666667,
+          "std": 601.432153182162,
+          "min": 42354.758,
+          "max": 43441.848,
+          "n": 3
+        },
+        "decode_tps": {
+          "mean": 21.05966076994523,
+          "std": 0.3394502856786229,
+          "min": 20.755058656390144,
+          "max": 21.425596235844125,
+          "n": 3
+        },
+        "events_per_request": {
+          "mean": 2.0,
+          "std": 0.0,
+          "min": 2.0,
+          "max": 2.0,
+          "n": 30
+        }
+      },
+      "timing": {
+        "compute_ms_total": {
+          "mean": 55500.88566666667,
+          "std": 755.006518388638,
+          "min": 54752.284999999996,
+          "max": 56262.138999999996,
+          "n": 3
+        },
+        "decode_tps": {
+          "mean": 12.374337660917478,
+          "std": 0.35350778962241375,
+          "min": 12.00912107757243,
+          "max": 12.714839564750381,
+          "n": 3
+        },
+        "events_per_request": {
+          "mean": 35449.2,
+          "std": 447.92875049190735,
+          "min": 35229.0,
+          "max": 36330.0,
+          "n": 30
+        },
+        "overhead_pct": {
+          "mean": 28.93322879989705,
+          "std": 0.8020232331700318,
+          "min": 28.01761831382531,
+          "max": 29.511384966864206,
+          "n": 3
+        }
+      },
+      "full": {
+        "compute_ms_total": {
+          "mean": 28273921.382666662,
+          "std": 48262919.36935932,
+          "min": 407144.049,
+          "max": 84003140.306,
+          "n": 3
+        },
+        "decode_tps": {
+          "mean": 0.6501743622636954,
+          "std": 0.5592080143882404,
+          "min": 0.004580799125383603,
+          "max": 0.9839400444989345,
+          "n": 3
+        },
+        "events_per_request": {
+          "mean": 63733.7,
+          "std": 836.1081084199084,
+          "min": 63286.0,
+          "max": 65378.0,
+          "n": 30
+        },
+        "overhead_pct": {
+          "mean": 64993.33457802856,
+          "std": 111090.13212774272,
+          "min": 839.3272887898123,
+          "max": 193269.1686090334,
+          "n": 3
+        }
+      }
+    }
+  },
+  "requests_file": "overhead_cpu_q4-overhead-20261220T091315Z.requests.jsonl"
+}

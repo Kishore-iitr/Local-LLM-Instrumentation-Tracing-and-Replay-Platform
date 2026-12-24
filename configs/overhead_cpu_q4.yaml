@@ -1,0 +1,18 @@
+extends: cpu_q4.yaml
+name: overhead_cpu_q4
+# The C++ telemetry tool is built CPU-only (no CUDA toolkit on this machine), so the
+# overhead is measured on the CPU backend.
+overhead:
+  binary: build/telemetry/Release/llama-telemetry.exe
+  llama_cpp_ref: b13520
+  n_predict: 32
+  threads: 8
+  ctx_size: 2048
+  repetitions: 3
+  modes: ["off", "timing", "full"]   # quoted: bare off is YAML false
+  prompt_ids: [s000, s005, s017, s023, m000, m001, m002, m003, l000, l001]
+mock:
+  prefill_tps: 200
+  decode_tps: 20
+  timing_factor: 1.25
+  full_factor: 2.5

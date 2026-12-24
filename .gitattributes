@@ -1,0 +1,6 @@
+# Keep bytes identical across platforms: the frozen inputs are pinned by SHA-256.
+* text=auto eol=lf
+data/*.jsonl -text
+data/*.json -text
+*.png binary
+*.gguf binary

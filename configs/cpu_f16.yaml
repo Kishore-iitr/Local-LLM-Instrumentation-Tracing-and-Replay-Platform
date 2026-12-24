@@ -1,0 +1,14 @@
+extends: base.yaml
+name: cpu_f16
+model:
+  file: models/qwen2.5-1.5b-instruct-fp16.gguf
+  quant: F16
+backend:
+  device: cpu
+  binary: third_party/llama-b13520-cpu/llama-server.exe
+  n_gpu_layers: 0
+mock:
+  prefill_tps: 125
+  decode_tps: 7
+  accuracy: 0.64
+  fail_load: false

@@ -1,0 +1,14 @@
+extends: base.yaml
+name: gpu_q8
+model:
+  file: models/qwen2.5-1.5b-instruct-q8_0.gguf
+  quant: Q8_0
+backend:
+  device: gpu
+  binary: third_party/llama-b13520-cuda12.4/llama-server.exe
+  n_gpu_layers: 99
+mock:
+  prefill_tps: 1100
+  decode_tps: 45
+  accuracy: 0.63
+  fail_load: false

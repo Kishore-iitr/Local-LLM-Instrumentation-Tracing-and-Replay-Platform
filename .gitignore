@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+models/
+third_party/
+build/
+results/mock/
+results/runs/logs/
+build_*.log
+results/*.log

@@ -1,0 +1,49 @@
+# Shared settings. Every other config `extends:` this file and overrides what differs.
+model:
+  id: Qwen/Qwen2.5-1.5B-Instruct-GGUF
+  revision: 91cad51170dc346986eccefdc2dd33a9da36ead9
+  name: Qwen2.5-1.5B-Instruct
+
+backend:
+  kind: llama_server
+  llama_cpp_ref: b13520
+  ctx_size: 4096
+  threads: 8           # i5-12500H: 4 P-cores x 2 threads
+  port: 8089
+  # --fit off: -ngl means exactly what it says (b13520 otherwise shrinks offload to fit)
+  extra_args: ["--fit", "off"]
+
+inputs:
+  prompts: data/prompts.jsonl
+  sha256: 45195b902f3e0ed5617bb5804c4c4d5b620cda74f8f94fed6c998f0053e909ce
+
+generation:            # greedy, fixed seed, fixed length cap
+  max_tokens: 64
+  temperature: 0.0
+  top_k: 1
+  seed: 42
+  ignore_eos: false
+
+protocol:
+  warmup: 3            # warm-up requests per repetition, excluded from metrics
+  repetitions: 3       # fresh server start per repetition
+  # GPU runs only: VRAM other programs may hold before/after a repetition. Waits for it,
+  # and discards the repetition if it is exceeded afterwards.
+  max_vram_baseline_mib: 1200
+  max_wait_s: 21600
+
+quality:
+  items: data/arc_challenge_200.jsonl
+  sha256: ac9cacad0d87fc8933679e92c2e9f43e2ac8630d25e346198f1181778af5f601
+  bootstrap_seed: 0
+  generation:
+    max_tokens: 4
+    temperature: 0.0
+    top_k: 1
+    seed: 42
+
+mock:                  # used only with --mock
+  prefill_tps: 900.0
+  decode_tps: 45.0
+  jitter: 0.05
+  accuracy: 0.62

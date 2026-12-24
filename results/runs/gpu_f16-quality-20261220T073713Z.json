@@ -1,0 +1,111 @@
+{
+  "run_id": "gpu_f16-quality-20261220T073713Z",
+  "task": "quality",
+  "mock": false,
+  "status": "ok",
+  "created_utc": "2026-12-20T07:37:13+00:00",
+  "config": {
+    "model": {
+      "id": "Qwen/Qwen2.5-1.5B-Instruct-GGUF",
+      "revision": "91cad51170dc346986eccefdc2dd33a9da36ead9",
+      "name": "Qwen2.5-1.5B-Instruct",
+      "file": "models/qwen2.5-1.5b-instruct-fp16.gguf",
+      "quant": "F16"
+    },
+    "backend": {
+      "kind": "llama_server",
+      "llama_cpp_ref": "b13520",
+      "ctx_size": 4096,
+      "threads": 8,
+      "port": 8089,
+      "extra_args": [
+        "--fit",
+        "off"
+      ],
+      "device": "gpu",
+      "binary": "third_party/llama-b13520-cuda12.4/llama-server.exe",
+      "n_gpu_layers": 99
+    },
+    "inputs": {
+      "prompts": "data/prompts.jsonl",
+      "sha256": "45195b902f3e0ed5617bb5804c4c4d5b620cda74f8f94fed6c998f0053e909ce"
+    },
+    "generation": {
+      "max_tokens": 64,
+      "temperature": 0.0,
+      "top_k": 1,
+      "seed": 42,
+      "ignore_eos": false
+    },
+    "protocol": {
+      "warmup": 3,
+      "repetitions": 3
+    },
+    "quality": {
+      "items": "data/arc_challenge_200.jsonl",
+      "sha256": "ac9cacad0d87fc8933679e92c2e9f43e2ac8630d25e346198f1181778af5f601",
+      "bootstrap_seed": 0,
+      "generation": {
+        "max_tokens": 4,
+        "temperature": 0.0,
+        "top_k": 1,
+        "seed": 42
+      }
+    },
+    "mock": {
+      "prefill_tps": 1000,
+      "decode_tps": 30,
+      "jitter": 0.05,
+      "accuracy": 0.64,
+      "fail_load": true
+    },
+    "name": "gpu_f16"
+  },
+  "model_file": {
+    "path": "qwen2.5-1.5b-instruct-fp16.gguf",
+    "exists": true,
+    "size_bytes": 3560416288,
+    "size_mib": 3395.477569580078,
+    "sha256": "fc89e330deb3fd8fa560f1c0f35a1e2b8da96d59e13445559ed190307a6f5649"
+  },
+  "backend_version": "version: 1.2.0-dev (build 13520, commit 37ef73b56) | built with Clang 22.1.8 for Windows x86_64",
+  "git": {
+    "commit": "9b84ab428444cafc008e8f8e4de731061db129ae",
+    "dirty": false
+  },
+  "hardware": {
+    "os": "Windows-11-10.0.26200-SP0",
+    "cpu": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+    "cpu_logical": 16,
+    "cpu_physical": 12,
+    "ram_total_gib": 15.63,
+    "python": "3.12.16",
+    "gpu": "NVIDIA GeForce RTX 3050 Laptop GPU",
+    "gpu_vram_total_mib": 4096.0,
+    "gpu_driver": "610.91"
+  },
+  "env": {},
+  "inputs_sha256": "ac9cacad0d87fc8933679e92c2e9f43e2ac8630d25e346198f1181778af5f601",
+  "metrics": {
+    "n_items": 200,
+    "accuracy": 0.76,
+    "ci95_lo": 0.7,
+    "ci95_hi": 0.82,
+    "parse_rate": 1.0,
+    "bootstrap": {
+      "n_boot": 10000,
+      "method": "percentile",
+      "seed": 0
+    }
+  },
+  "resources": [
+    {
+      "vram_baseline_mib": 1001.59765625,
+      "vram_peak_device_mib": 4037.73046875,
+      "vram_peak_mib": 3036.1328125,
+      "ram_peak_mib": 3515.953125,
+      "load_s": 14.531622599984985
+    }
+  ],
+  "requests_file": "gpu_f16-quality-20261220T073713Z.requests.jsonl"
+}

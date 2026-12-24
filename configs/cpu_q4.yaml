@@ -1,0 +1,14 @@
+extends: base.yaml
+name: cpu_q4
+model:
+  file: models/qwen2.5-1.5b-instruct-q4_k_m.gguf
+  quant: Q4_K_M
+backend:
+  device: cpu
+  binary: third_party/llama-b13520-cpu/llama-server.exe
+  n_gpu_layers: 0
+mock:
+  prefill_tps: 150
+  decode_tps: 15
+  accuracy: 0.60
+  fail_load: false

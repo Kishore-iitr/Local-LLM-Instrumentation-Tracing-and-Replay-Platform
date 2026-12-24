@@ -14,12 +14,24 @@
 #include <unordered_map>
 #include <cctype>
 #include <algorithm>
+#include <cstring>
+#include <cstdlib>
+#include <cstdio>
 
 static std::string json_escape(const std::string& s) {
     std::string escaped;
     for (char c : s) {
         if (c == '\\') escaped += "\\\\";
         else if (c == '"')  escaped += "\\\"";
+        else if (c == '\n') escaped += "\\n";
+        else if (c == '\r') escaped += "\\r";
+        else if (c == '\t') escaped += "\\t";
+        else if (static_cast<unsigned char>(c) < 0x20) {
+            // other control characters would break the one-JSON-object-per-line protocol
+            char buf[8];
+            std::snprintf(buf, sizeof(buf), "\\u%04x", static_cast<unsigned char>(c));
+            escaped += buf;
+        }
         else escaped += c;
     }
     return escaped;
@@ -64,6 +76,17 @@ static int current_layer_id = -1;
 static std::string current_layer_type;
 static std::vector<std::string> g_prompt_tokens;
 
+// Trace level, chosen with `--trace off|timing|full` (stripped before llama.cpp parses argv).
+//   off    : no eval callback at all (baseline for the overhead measurement)
+//   timing : per-node latency events only, no tensor copies
+//   full   : latency + tensor stats + anomaly checks + attention capture (original behaviour)
+enum class TraceMode { Off, Timing, Full };
+static TraceMode g_trace = TraceMode::Full;
+
+static const char* trace_name(TraceMode m) {
+    return m == TraceMode::Off ? "off" : (m == TraceMode::Timing ? "timing" : "full");
+}
+
 static bool telemetry_callback(struct ggml_tensor* t, bool ask, void* user_data) {
     (void)user_data;
     if (!t) return true;
@@ -98,6 +121,8 @@ static bool telemetry_callback(struct ggml_tensor* t, bool ask, void* user_data)
                   << ",\"tensor\":\"" << json_escape(name) << "\"}\n" << std::flush;
     }
 
+    if (g_trace == TraceMode::Timing) return true;
+
     size_t n = ggml_nelements(t);
     if (n == 0) return true;
     std::vector<float> data(n, 0.0f);
@@ -112,24 +137,26 @@ static bool telemetry_callback(struct ggml_tensor* t, bool ask, void* user_data)
     }
 
     double sum = 0.0, min_val = data[0], max_val = data[0];
-    size_t zeros = 0;
+    size_t zeros = 0, finite = 0;
     bool nan_found = false, inf_found = false;
     for (size_t i = 0; i < n; ++i) {
         float v = data[i];
         if (std::isnan(v)) { nan_found = true; continue; }
         if (std::isinf(v)) { inf_found = true; continue; }
         sum += v;
+        ++finite;
         if (v < min_val) min_val = v;
         if (v > max_val) max_val = v;
         if (std::abs(v) < 1e-8) zeros++;
     }
-    double mean = sum / n;
+    if (finite == 0) finite = 1;
+    double mean = sum / finite;
     double var = 0.0;
     for (size_t i = 0; i < n; ++i) {
         if (!std::isnan(data[i]) && !std::isinf(data[i]))
             var += (data[i] - mean) * (data[i] - mean);
     }
-    var /= n;
+    var /= finite;
     double std_dev = std::sqrt(var);
     double sparsity = 100.0 * zeros / n;
 
@@ -153,7 +180,7 @@ static bool telemetry_callback(struct ggml_tensor* t, bool ask, void* user_data)
                   << "\",\"tensor\":\"" << json_escape(name) << "\"}\n" << std::flush;
     }
 
-    // ----- Attention Matrix Capture (up to 10x10, skip generation steps) -----
+    // ----- Attention Matrix Capture (up to 5x5, skip generation steps) -----
     if (name.find("kq_soft_max") != std::string::npos && effective_layer != -1) {
         int dims = ggml_n_dims(t);
         if (dims >= 2) {
@@ -215,8 +242,23 @@ static bool telemetry_callback(struct ggml_tensor* t, bool ask, void* user_data)
 }
 
 int main(int argc, char** argv) {
+    // Strip our own `--trace MODE` flag before handing argv to llama.cpp's parser.
+    std::vector<char*> args;
+    for (int i = 0; i < argc; ++i) {
+        if (std::strcmp(argv[i], "--trace") == 0 && i + 1 < argc) {
+            std::string m = argv[++i];
+            if (m == "off") g_trace = TraceMode::Off;
+            else if (m == "timing") g_trace = TraceMode::Timing;
+            else if (m == "full") g_trace = TraceMode::Full;
+            else { fprintf(stderr, "--trace must be off, timing or full\n"); return 1; }
+            continue;
+        }
+        args.push_back(argv[i]);
+    }
+    int n_args = static_cast<int>(args.size());
+
     common_params params;
-    if (!common_params_parse(argc, argv, params, LLAMA_EXAMPLE_COMMON)) return 1;
+    if (!common_params_parse(n_args, args.data(), params, LLAMA_EXAMPLE_COMMON)) return 1;
 
     llama_backend_init();
     llama_numa_init(params.numa);
@@ -233,7 +275,7 @@ int main(int argc, char** argv) {
     }
 
     llama_context_params ctx_params = common_context_params_to_llama(params);
-    ctx_params.cb_eval = telemetry_callback;
+    ctx_params.cb_eval = (g_trace == TraceMode::Off) ? nullptr : telemetry_callback;
     ctx_params.cb_eval_user_data = nullptr;
     ctx_params.flash_attn_type = LLAMA_FLASH_ATTN_TYPE_DISABLED;
 
@@ -255,20 +297,25 @@ int main(int argc, char** argv) {
         g_prompt_tokens.push_back(piece);
     }
 
-    std::cerr << "[+] Running prompt inference...\n";
+    std::cerr << "[+] Running prompt inference (trace=" << trace_name(g_trace) << ")...\n";
+    using clk = std::chrono::steady_clock;
+    auto t_prefill0 = clk::now();
     auto batch = llama_batch_get_one(prompt_tokens.data(), prompt_tokens.size());
     if (llama_decode(ctx, batch) != 0) {
         fprintf(stderr, "Failed to decode prompt\n");
         return 1;
     }
+    auto t_prefill1 = clk::now();
 
     // ---- Generation loop (modified to use llama_get_logits correctly) ----
-    int n_gen = 12;
+    // -n / --n-predict sets the number of generated tokens (default 12, as before).
+    int n_gen = params.n_predict > 0 ? params.n_predict : 12;
     std::vector<llama_token> generated_tokens = prompt_tokens;
     llama_token eos_token = llama_vocab_eos(vocab);
     int n_vocab = llama_vocab_n_tokens(vocab);
 
-    float* logits = llama_get_logits(ctx);
+    float* logits = llama_get_logits_ith(ctx, -1);
+    int n_decoded = 0;
 
     for (int i = 0; i < n_gen; ++i) {
         llama_token new_token = std::max_element(logits, logits + n_vocab) - logits;
@@ -282,7 +329,7 @@ int main(int argc, char** argv) {
         if (piece.empty()) piece = " ";
         g_prompt_tokens.push_back(piece);
 
-        if (new_token == eos_token) break;
+        if (new_token == eos_token || i == n_gen - 1) break;
 
         std::vector<llama_token> single = {new_token};
         auto next_batch = llama_batch_get_one(single.data(), single.size());
@@ -290,8 +337,10 @@ int main(int argc, char** argv) {
             fprintf(stderr, "Failed to decode token %d\n", i+1);
             break;
         }
-        logits = llama_get_logits(ctx);
+        ++n_decoded;
+        logits = llama_get_logits_ith(ctx, -1);
     }
+    auto t_decode1 = clk::now();
 
     // ---- Emit generated text ----
     std::string generated_text;
@@ -299,6 +348,19 @@ int main(int argc, char** argv) {
         generated_text += common_token_to_piece(ctx, generated_tokens[i]);
     }
     std::cout << "{\"type\":\"generation\",\"text\":\"" << json_escape(generated_text) << "\"}\n" << std::flush;
+
+    // Final timing summary (in-process, excludes model load). decode_ms covers n_decoded
+    // single-token llama_decode calls plus greedy sampling; the first generated token comes
+    // from the prompt pass.
+    double prefill_ms = std::chrono::duration<double, std::milli>(t_prefill1 - t_prefill0).count();
+    double decode_ms = std::chrono::duration<double, std::milli>(t_decode1 - t_prefill1).count();
+    std::cout << "{\"type\":\"summary\",\"trace\":\"" << trace_name(g_trace)
+              << "\",\"n_prompt\":" << prompt_tokens.size()
+              << ",\"n_gen\":" << (generated_tokens.size() - prompt_tokens.size())
+              << ",\"n_decode_calls\":" << n_decoded
+              << ",\"prefill_ms\":" << std::fixed << std::setprecision(3) << prefill_ms
+              << ",\"decode_ms\":" << decode_ms
+              << ",\"total_ms\":" << (prefill_ms + decode_ms) << "}\n" << std::flush;
 
     llama_free(ctx);
     llama_model_free(model);
