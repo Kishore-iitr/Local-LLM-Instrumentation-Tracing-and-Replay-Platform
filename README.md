@@ -275,5 +275,5 @@ revisions, see `data/MANIFEST.json`); you do not need to run it again.
 
 ## Licence and data
 
-Code: MIT, as stated in the original README (the repo has no `LICENSE` file yet). ARC-Challenge subset: CC BY-SA 4.0 (AllenAI). GSM8K questions:
+Code: MIT (see [LICENSE](LICENSE)). ARC-Challenge subset: CC BY-SA 4.0 (AllenAI). GSM8K questions:
 MIT (OpenAI). Qwen2.5 weights: Apache 2.0, downloaded at run time, not redistributed.
